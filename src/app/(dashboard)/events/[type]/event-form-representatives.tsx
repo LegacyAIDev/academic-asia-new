@@ -100,7 +100,7 @@ export function EventFormRepresentatives({
           <div key={idx} className="rounded-lg border border-border p-4 space-y-4 relative">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-muted-foreground">Representative {idx + 1}</span>
-              <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removeRep(idx)}>
+              <Button type="button" variant="ghost" size="icon" aria-label={`Remove representative ${idx + 1}`} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removeRep(idx)}>
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </div>
@@ -109,7 +109,8 @@ export function EventFormRepresentatives({
                 <Label>Name <span className="text-destructive">*</span></Label>
                 <Select value={rep.school_contact_id} onValueChange={(v) => handleContactSelect(idx, v)}>
                   <SelectTrigger className={inputStyles}>
-                    <SelectValue placeholder="Select a contact" />
+                    {/* A saved representative may not be one of the school's contacts */}
+                    <SelectValue placeholder={rep.name || "Select a contact"} />
                   </SelectTrigger>
                   <SelectContent>
                     {Object.entries(contactsBySchool).map(([schoolId, group]) => (

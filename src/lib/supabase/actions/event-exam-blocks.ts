@@ -51,3 +51,51 @@ export async function addExamBlock(
     return { success: false, error: 'Failed to add exam block' }
   }
 }
+
+/** Change an exam block from the event's edit drawer */
+export async function updateExamBlock(
+  id: string,
+  input: Partial<Omit<CreateExamBlockInput, 'event_id'>>
+): Promise<ActionResult> {
+  const denied = await assertAccess(MODULES.EVENTS, ACCESS.WRITE)
+  if (denied) return denied
+
+  try {
+    const cookieStore = await cookies()
+    const supabase = createClient(cookieStore)
+    const { error } = await supabase
+      .from('event_exam_blocks')
+      .update({ ...input, updated_at: new Date().toISOString() })
+      .eq('id', id)
+    if (error) {
+      console.error('Error updating exam block:', error)
+      return { success: false, error: error.message }
+    }
+    revalidatePath('/events')
+    return { success: true }
+  } catch (err) {
+    console.error('Error in updateExamBlock:', err)
+    return { success: false, error: 'Failed to update exam block' }
+  }
+}
+
+/** Remove an exam block from an event */
+export async function removeExamBlock(id: string): Promise<ActionResult> {
+  const denied = await assertAccess(MODULES.EVENTS, ACCESS.WRITE)
+  if (denied) return denied
+
+  try {
+    const cookieStore = await cookies()
+    const supabase = createClient(cookieStore)
+    const { error } = await supabase.from('event_exam_blocks').delete().eq('id', id)
+    if (error) {
+      console.error('Error removing exam block:', error)
+      return { success: false, error: error.message }
+    }
+    revalidatePath('/events')
+    return { success: true }
+  } catch (err) {
+    console.error('Error in removeExamBlock:', err)
+    return { success: false, error: 'Failed to remove exam block' }
+  }
+}

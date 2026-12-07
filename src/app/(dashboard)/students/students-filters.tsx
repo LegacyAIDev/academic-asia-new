@@ -1,7 +1,7 @@
 'use client'
 
 import { useSearchParams, usePathname } from 'next/navigation'
-import { useCallback, useEffect, useState, useTransition } from 'react'
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -53,6 +53,14 @@ export function StudentsFilters({ preserveParams = [], options, showStatus = tru
   const [isPending, startTransition] = useTransition()
 
   const [search, setSearch] = useState(searchParams.get('search') ?? '')
+  // Only typing in the box sends the search to the URL. Clearing all filters
+  // sets the box too, and its delayed push would otherwise land after the
+  // clear with the old filters still in hand (UAT QA, Dec).
+  const typed = useRef(false)
+  const typeSearch = (value: string) => {
+    typed.current = true
+    setSearch(value)
+  }
   const { statuses, placements, consultants } = options
 
   // Create URL with updated params
@@ -80,7 +88,9 @@ export function StudentsFilters({ preserveParams = [], options, showStatus = tru
 
   // Handle search with debounce
   useEffect(() => {
+    if (!typed.current) return
     const timer = setTimeout(() => {
+      typed.current = false
       const currentSearch = searchParams.get('search') ?? ''
       if (search !== currentSearch) {
         startTransition(() => {
@@ -113,6 +123,7 @@ export function StudentsFilters({ preserveParams = [], options, showStatus = tru
 
   // Clear all filters, keeping anything the host screen owns
   const clearFilters = () => {
+    typed.current = false
     setSearch('')
     const kept = new URLSearchParams()
     ;['per', 'sort', 'dir', ...preserveParams].forEach((key) => {
@@ -145,12 +156,12 @@ export function StudentsFilters({ preserveParams = [], options, showStatus = tru
             placeholder="Search name, code or email"
             aria-label="Search students"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => typeSearch(e.target.value)}
             className="pl-9 bg-background"
           />
           {search && (
             <button
-              onClick={() => setSearch('')}
+              onClick={() => typeSearch('')}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <X className="h-4 w-4" />

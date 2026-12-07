@@ -146,7 +146,7 @@ describe('splitExamDeskRows', () => {
 })
 
 describe('examDeskActions', () => {
-  const none = { confirm: false, showUp: false, noShow: false }
+  const none = { confirm: false, showUp: false, noShow: false, correctToNoShow: false }
 
   it('offers nothing to a user who may not write', () => {
     expect(examDeskActions({ status: 'pending', attendance: null }, false)).toEqual(none)
@@ -156,12 +156,12 @@ describe('examDeskActions', () => {
     expect(examDeskActions({ status: 'pending', attendance: null }, true)).toEqual({ ...none, confirm: true })
   })
   it('offers both attendance buttons on a confirmed booking', () => {
-    expect(examDeskActions({ status: 'confirmed', attendance: null }, true)).toEqual({ confirm: false, showUp: true, noShow: true })
+    expect(examDeskActions({ status: 'confirmed', attendance: null }, true)).toEqual({ ...none, showUp: true, noShow: true })
   })
   it('still offers Showed up after a no-show, for a late arrival', () => {
     expect(examDeskActions({ status: 'confirmed', attendance: 'no_show' }, true)).toEqual({ ...none, showUp: true })
   })
-  it('offers nothing once the student showed up', () => {
-    expect(examDeskActions({ status: 'confirmed', attendance: 'show_up' }, true)).toEqual(none)
+  it('once the student showed up, offers only correcting it to a no-show', () => {
+    expect(examDeskActions({ status: 'confirmed', attendance: 'show_up' }, true)).toEqual({ ...none, correctToNoShow: true })
   })
 })

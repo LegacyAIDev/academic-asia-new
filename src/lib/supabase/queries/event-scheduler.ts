@@ -78,7 +78,7 @@ export async function getSchedulerData(eventId: string): Promise<SchedulerData> 
       .from('event_representatives')
       .select(`
         id, name, role, venue_room, available_from, available_to, slot_length_minutes,
-        school:schools!event_interviewers_school_id_fkey(id, name)
+        school:schools!school_id(id, name)
       `)
       .eq('event_id', eventId)
       .order('name'),
@@ -102,9 +102,10 @@ export async function getSchedulerData(eventId: string): Promise<SchedulerData> 
       .eq('event_id', eventId),
   ])
 
-  if (eventRes.error) {
-    console.error('Error fetching scheduler event:', eventRes.error)
-  }
+  if (eventRes.error) console.error('Error fetching scheduler event:', eventRes.error)
+  if (repsRes.error) console.error('Error fetching scheduler representatives:', repsRes.error)
+  if (schedulesRes.error) console.error('Error fetching scheduler sessions:', schedulesRes.error)
+  if (appsRes.error) console.error('Error fetching scheduler applications:', appsRes.error)
 
   const representatives = (repsRes.data ?? []) as unknown as SchedulerRepresentative[]
   const schedules = (schedulesRes.data ?? []) as unknown as SchedulerSchedule[]

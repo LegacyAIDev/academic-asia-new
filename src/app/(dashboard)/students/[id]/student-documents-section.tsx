@@ -8,14 +8,17 @@ import {
 } from "@/lib/supabase/actions/student-documents"
 import type { StudentDocumentRecord } from "@/lib/supabase/queries/student-resume-profile"
 
+/** Filed elsewhere, not as a student's own documents: school exam papers, and access documents on the exam desk. */
+const HIDDEN_CATEGORIES = ["exam_paper", "exam_access_document"]
+
 /** Student document manager — thin wrapper over the shared DocumentManager. */
 export function StudentDocumentsSection({
   studentId, documents, categories, canWrite,
 }: {
   studentId: string
   documents: StudentDocumentRecord[]
-  /** Read-only staff can download only. */
   categories: DocumentCategory[]
+  /** Read-only staff can download only. */
   canWrite: boolean
 }) {
   return (
@@ -24,6 +27,7 @@ export function StudentDocumentsSection({
       ownerId={studentId}
       documents={documents}
       categorySections={["resume", "legal_documents", "other", "documents"]}
+      hiddenCategoryCodes={HIDDEN_CATEGORIES}
       uploadAction={uploadStudentDocuments}
       renameAction={renameStudentDocument}
       deleteAction={deleteStudentDocument}

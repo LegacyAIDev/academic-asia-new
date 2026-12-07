@@ -85,6 +85,8 @@ export function RecordNoteItem({ target, note, canEdit, onChanged, onDeleted }: 
             aria-label="Edit note"
             disabled={isPending}
             autoFocus
+            // Start at the end of the note, so typing continues it rather than prepending.
+            onFocus={(e) => { const end = e.currentTarget.value.length; e.currentTarget.setSelectionRange(end, end) }}
             className="resize-y text-sm"
           />
           <div className="flex justify-end gap-2">

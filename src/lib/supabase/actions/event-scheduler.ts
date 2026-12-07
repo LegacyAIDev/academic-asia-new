@@ -4,6 +4,7 @@ import type { ActionResult } from '@/lib/action-result'
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { assertAccess } from '@/lib/permissions/guard'
 import { ACCESS, MODULES } from '@/lib/permissions/modules'
 
@@ -205,10 +206,9 @@ export async function removeStudentFromSlot(scheduleId: string, eventId: string)
   if (denied) return denied
 
   try {
-    const cookieStore = await cookies()
-    const supabase = createClient(cookieStore)
 
-    const { error } = await supabase
+    // event_* link tables ship no DELETE policy, so a delete through the user's client removes nothing, silently; the access check above gates this.
+    const { error } = await createAdminClient()
       .from('event_schedules')
       .delete()
       .eq('id', scheduleId)

@@ -231,7 +231,7 @@ function StudentRow({ student, canWrite, showSchool, showConsultant, showLead }:
     // The name link stretches over the whole row, so anywhere on it opens the student.
     <TableRow className="group relative">
       <TableCell className="py-3 pl-4 sm:pl-5">
-        <Link href={href} className="font-medium text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none group-hover:text-brand-navy">
+        <Link href={href} className="font-medium text-foreground [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] focus-visible:outline-none group-hover:text-brand-navy">
           {name}
         </Link>
         {(student.chinese_name || student.student_code) && (

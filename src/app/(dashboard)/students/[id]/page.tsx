@@ -124,7 +124,7 @@ export default async function StudentDetailPage({ params, searchParams }: Studen
       <header className="mt-3 flex flex-col gap-4 pb-5 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-brand-navy">{name}</h1>
+            <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-brand-navy [overflow-wrap:anywhere]">{name}</h1>
             {student.chinese_name && <span className="text-xl text-muted-foreground">{student.chinese_name}</span>}
             {student.status && (
               <Badge variant="outline" className={`border-0 font-medium ring-1 ring-inset ${statusStyles[student.status.code] ?? statusStyles.closed}`}>

@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { getEventsList, URL_TO_TYPE_CODE, EVENT_TYPE_LABELS, EVENT_TYPE_DESCRIPTIONS, type EventListItem } from "@/lib/supabase/queries/events"
 import { studentsListHref } from "@/lib/students/list-url"
+import { getStudentFilterOptions } from "@/lib/supabase/queries/students"
 import { hkToday } from "@/lib/hk-day"
 import { canAccess, requireAccess } from "@/lib/permissions/guard"
 import { ACCESS, MODULES } from "@/lib/permissions/modules"
@@ -21,6 +22,7 @@ type PageParams = {
     search?: string
     date_from?: string
     date_to?: string
+    assigned?: string
   }>
 }
 
@@ -40,17 +42,19 @@ export default async function EventsListPage({ params, searchParams }: PageParam
   const search = queryParams.search ?? ""
   const dateFrom = queryParams.date_from
   const dateTo = queryParams.date_to
+  const assignedTo = queryParams.assigned
 
-  const [{ events, totalCount, totalPages }, canWrite] = await Promise.all([
-    getEventsList({ page, pageSize: 50, search, typeCode, dateFrom, dateTo, sortBy: "start_date", sortOrder: "desc" }),
+  const [{ events, totalCount, totalPages }, canWrite, { consultants: staff }] = await Promise.all([
+    getEventsList({ page, pageSize: 50, search, typeCode, dateFrom, dateTo, assignedTo, sortBy: "start_date", sortOrder: "desc" }),
     canAccess(MODULES.EVENTS, ACCESS.WRITE),
+    getStudentFilterOptions(),
   ])
   const label = EVENT_TYPE_LABELS[typeCode]
   const description = EVENT_TYPE_DESCRIPTIONS[typeCode]
   const today = hkToday()
   const href = (changes: Record<string, string | null>) => studentsListHref(queryParams as Record<string, string | undefined>, changes, `/events/${type}`)
   const showSlots = events.some(e => e.schedule_count > 0)
-  const filtered = Boolean(search || dateFrom || dateTo)
+  const filtered = Boolean(search || dateFrom || dateTo || assignedTo)
 
   return (
     <div className="mx-auto max-w-[1320px] space-y-6">
@@ -66,13 +70,13 @@ export default async function EventsListPage({ params, searchParams }: PageParam
       <section className="overflow-hidden rounded-lg border bg-card">
         <div className="border-b px-4 py-3 sm:px-5">
           <Suspense fallback={<Skeleton className="h-9 w-full max-w-md" />}>
-            <EventsFilters />
+            <EventsFilters staff={staff} />
           </Suspense>
         </div>
         {events.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-14 text-center">
             <p className="font-medium">{filtered ? "No events match" : "No events yet"}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{filtered ? "Try other dates or words." : `Add the first ${label.toLowerCase()} with the button above.`}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{filtered ? "Try other dates, words or staff." : `Add the first ${label.toLowerCase()} with the button above.`}</p>
           </div>
         ) : (
           <Table>

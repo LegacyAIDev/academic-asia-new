@@ -42,6 +42,18 @@ export async function createStudentEventApplication(
     const cookieStore = await cookies()
     const supabase = createClient(cookieStore)
 
+    // One application per student per event.
+    const { count: existing, error: existingError } = await supabase
+      .from('student_event_applications')
+      .select('id', { count: 'exact', head: true })
+      .eq('student_id', input.student_id)
+      .eq('event_id', input.event_id!)
+    if (existingError) {
+      console.error('Error checking for an existing event application:', existingError)
+      return { success: false, error: existingError.message }
+    }
+    if (existing) return { success: false, error: 'This student is already down for this event' }
+
     const { data, error } = await supabase
       .from('student_event_applications')
       .insert(input)
@@ -54,6 +66,7 @@ export async function createStudentEventApplication(
     }
 
     revalidatePath(`/students/${input.student_id}`)
+    revalidatePath('/events/[type]/[id]', 'page')
     return { success: true, data: { id: (data as { id: string }).id } }
   } catch (err) {
     console.error('Error in createStudentEventApplication:', err)
@@ -76,6 +89,16 @@ export async function updateStudentEventApplication(
     const cookieStore = await cookies()
     const supabase = createClient(cookieStore)
 
+    if (input.event_id) {
+      const { count: other } = await supabase
+        .from('student_event_applications')
+        .select('id', { count: 'exact', head: true })
+        .eq('student_id', studentId)
+        .eq('event_id', input.event_id)
+        .neq('id', applicationId)
+      if (other) return { success: false, error: 'This student is already down for this event' }
+    }
+
     const { error } = await supabase
       .from('student_event_applications')
       .update(input)
@@ -87,6 +110,7 @@ export async function updateStudentEventApplication(
     }
 
     revalidatePath(`/students/${studentId}`)
+    revalidatePath('/events/[type]/[id]', 'page')
     return { success: true }
   } catch (err) {
     console.error('Error in updateStudentEventApplication:', err)
@@ -119,6 +143,7 @@ export async function deleteStudentEventApplication(
     }
 
     revalidatePath(`/students/${studentId}`)
+    revalidatePath('/events/[type]/[id]', 'page')
     return { success: true }
   } catch (err) {
     console.error('Error in deleteStudentEventApplication:', err)

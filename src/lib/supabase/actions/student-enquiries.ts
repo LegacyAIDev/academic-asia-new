@@ -7,7 +7,7 @@ import type { ActionResult } from '@/lib/action-result'
 import { createClient } from '@/lib/supabase/server'
 import { assertAccess } from '@/lib/permissions/guard'
 import { ACCESS, MODULES } from '@/lib/permissions/modules'
-import { nextStudentCode } from '@/lib/students/student-code'
+import { insertStudentWithCode } from '@/lib/students/student-code'
 
 const optionalText = (max: number) => z.string().trim().max(max).transform(v => v || null).nullish()
 
@@ -43,17 +43,11 @@ export async function createEnquiry(input: EnquiryInput): Promise<ActionResult<{
 
   try {
     const supabase = createClient(await cookies())
-    const [{ data: status }, code] = await Promise.all([
-      supabase.from('student_statuses').select('id').eq('code', 'enquiry').maybeSingle(),
-      nextStudentCode(supabase),
-    ])
+    const { data: status } = await supabase.from('student_statuses').select('id').eq('code', 'enquiry').maybeSingle()
     if (!status) return { success: false, error: 'The Enquiry status is not set up yet' }
 
     const toStudent = !e.parent_name
-    const { data: student, error } = await supabase
-      .from('students')
-      .insert({
-        student_code: code,
+    const { data: student, error } = await insertStudentWithCode(supabase, {
         first_name: e.first_name,
         surname: e.surname,
         status_id: status.id,
@@ -64,8 +58,6 @@ export async function createEnquiry(input: EnquiryInput): Promise<ActionResult<{
         mobile: toStudent ? e.phone ?? null : null,
         email: toStudent ? e.email ?? null : null,
       })
-      .select('id')
-      .single()
     if (error || !student) {
       console.error('Error creating enquiry:', error)
       return { success: false, error: error?.message ?? 'Could not save the enquiry' }

@@ -5,11 +5,16 @@ import { useCallback, useEffect, useState, useTransition } from 'react'
 import { Input } from '@/components/ui/input'
 import { DateField } from '@/components/ui/date-field'
 import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Search, X } from 'lucide-react'
 import { useRouterWithProgress } from "@/components/layout/navigation-progress"
 
-/** Search and From / To dates for one category of events; each change is written to the address. */
-export function EventsFilters() {
+type Staff = { id: string; first_name: string | null; surname: string | null }
+
+const staffName = (s: Staff) => [s.first_name, s.surname].filter(Boolean).join(' ') || 'Unnamed'
+
+/** Search, From / To dates and staff in charge for one category of events; each change is written to the address. */
+export function EventsFilters({ staff }: { staff: Staff[] }) {
   const router = useRouterWithProgress()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -71,6 +76,13 @@ export function EventsFilters() {
     })
   }
 
+  // Staff looking after the event (events.assigned_to)
+  const handleStaffChange = (value: string) => {
+    startTransition(() => {
+      router.push(`${pathname}?${createQueryString({ assigned: value === 'all' ? null : value })}`)
+    })
+  }
+
   // Clear all filters
   const clearFilters = () => {
     setSearch('')
@@ -81,7 +93,8 @@ export function EventsFilters() {
     })
   }
 
-  const hasFilters = search || dateFrom || dateTo
+  const assigned = searchParams.get('assigned')
+  const hasFilters = search || dateFrom || dateTo || assigned
 
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -114,6 +127,16 @@ export function EventsFilters() {
           <span className="text-muted-foreground">To</span>
           <DateField name="date_to" value={dateTo || null} onChange={value => handleDateToChange(value ?? '')} placeholder="Any date" className="w-[170px]" />
         </label>
+
+        <Select value={assigned ?? 'all'} onValueChange={handleStaffChange}>
+          <SelectTrigger className="w-[170px] bg-background" aria-label="Staff in charge">
+            <SelectValue placeholder="Staff" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All staff</SelectItem>
+            {staff.map(s => <SelectItem key={s.id} value={s.id}>{staffName(s)}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Clear Filters */}

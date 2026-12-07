@@ -88,13 +88,13 @@ export function NewDepositForm({ applicationId, studentId, onDone }: Props) {
         </div>
         <div className="space-y-1">
           <Label className="text-xs text-muted-foreground">Amount</Label>
-          <Input name="amount" type="number" step="0.01" className={inputStyles} placeholder="0.00" />
+          <Input name="amount" type="number" min="0" step="0.01" className={inputStyles} placeholder="0.00" />
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
           <Label className="text-xs text-muted-foreground">Discount</Label>
-          <Input name="discount" type="number" step="0.01" className={inputStyles} placeholder="0.00" />
+          <Input name="discount" type="number" min="0" step="0.01" className={inputStyles} placeholder="0.00" />
         </div>
         <div className="space-y-1">
           <Label className="text-xs text-muted-foreground">Remarks</Label>

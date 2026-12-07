@@ -170,12 +170,13 @@ export function splitExamDeskRows(rows: ExamDeskRow[]): { booked: ExamDeskRow[];
   return { booked, showedUp, waiting: booked.filter(row => row.attendance === null).length }
 }
 
-export type ExamDeskActions = { confirm: boolean; showUp: boolean; noShow: boolean }
+export type ExamDeskActions = { confirm: boolean; showUp: boolean; noShow: boolean; correctToNoShow: boolean }
 
 /**
  * Which buttons a row offers. They mirror what the database accepts: only a
  * confirmed booking can take attendance, so a pending one offers Confirm first.
- * "Showed up" stays available after a no-show for a student who arrives late.
+ * "Showed up" stays available after a no-show for a student who arrives late,
+ * and a show-up marked by mistake can be corrected to a no-show from the menu.
  */
 export function examDeskActions(row: Pick<ExamDeskRow, 'status' | 'attendance'>, canWrite: boolean): ExamDeskActions {
   const confirmed = canWrite && row.status === 'confirmed'
@@ -183,5 +184,7 @@ export function examDeskActions(row: Pick<ExamDeskRow, 'status' | 'attendance'>,
     confirm: canWrite && row.status === 'pending',
     showUp: confirmed && row.attendance !== 'show_up',
     noShow: confirmed && row.attendance === null,
+    // Kept out of the row's buttons, in the ⋯ menu: correcting a mistaken show-up.
+    correctToNoShow: confirmed && row.attendance === 'show_up',
   }
 }

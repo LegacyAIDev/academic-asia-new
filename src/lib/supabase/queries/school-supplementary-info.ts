@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { anyColumnContains, searchWords } from '@/lib/search-words'
 import { cookies } from 'next/headers'
 
 export type SupInfoCategory = {
@@ -76,7 +77,7 @@ export async function getSchoolSupplementaryInfo(params: SchoolSupInfoListParams
 
   // Apply search filter
   if (search) {
-    query = query.or(`legacy_info_type.ilike.%${search}%,info.ilike.%${search}%,school_year.ilike.%${search}%`)
+    for (const word of searchWords(search)) query = query.or(anyColumnContains(word, ['legacy_info_type', 'info', 'school_year']))
   }
 
   // Apply category filter

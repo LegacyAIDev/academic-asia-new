@@ -3,13 +3,13 @@
  * appear in the surname, first name, Chinese name or student code, so
  * "chan tai man" and "tai man chan" both find CHAN Tai Man.
  *
- * Characters that the API's filter syntax uses (commas, brackets, quotes,
- * wildcards, dots, colons) are dropped rather than escaped; names do not need
- * them to be found. At most four words of 40 characters, to keep the filter short.
+ * Anything but letters, digits and @ _ + - separates words (commas, brackets,
+ * quotes, wildcards, dots, colons): the API's filter syntax uses some of them,
+ * and names do not need them to be found. At most four words of 40 characters, to keep the filter short.
  */
 export function studentSearchWords(query: string): string[] {
   return query
-    .replace(/[%*,()"'\\.:]/g, ' ')
+    .replace(/[^\p{L}\p{N}@_+]+/gu, ' ')
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 4)

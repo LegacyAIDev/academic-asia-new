@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { anyColumnContains, searchWords } from '@/lib/search-words'
 import { cachedList, LIST_TAGS } from './cached-lists'
 import { cookies } from 'next/headers'
 
@@ -100,7 +101,8 @@ export async function getSchoolsList(params: SchoolsListParams = {}): Promise<Sc
 
   // Apply search filter
   if (search) {
-    query = query.or(`name.ilike.%${search}%,city.ilike.%${search}%,county.ilike.%${search}%,postcode.ilike.%${search}%`)
+    // Every word must appear in the name, city, county or postcode.
+    for (const word of searchWords(search)) query = query.or(anyColumnContains(word, ['name', 'city', 'county', 'postcode']))
   }
 
   // Apply country filter

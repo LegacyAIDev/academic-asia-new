@@ -1,9 +1,11 @@
-import { addEventSchool } from "@/lib/supabase/actions/events"
-import { addRepresentative } from "@/lib/supabase/actions/event-representatives"
-import { addExamBlock } from "@/lib/supabase/actions/event-exam-blocks"
+import { addEventSchool, removeEventSchools } from "@/lib/supabase/actions/events"
+import { addRepresentative, updateRepresentative, removeRepresentative } from "@/lib/supabase/actions/event-representatives"
+import { addExamBlock, updateExamBlock, removeExamBlock } from "@/lib/supabase/actions/event-exam-blocks"
+import type { ActionResult } from "@/lib/action-result"
+import { toTimestamp } from "@/lib/events/event-times"
+import { diffRows, diffSchools } from "@/lib/events/sub-item-diff"
 import type { RepresentativeRow } from "./event-form-representatives"
 import type { ExamBlockRow } from "./event-form-exam-blocks"
-import { hkToday } from '@/lib/hk-day'
 
 type SaveSubItemsParams = {
   eventId: string
@@ -14,53 +16,70 @@ type SaveSubItemsParams = {
   selectedSchoolIds: string[]
   representatives: RepresentativeRow[]
   examBlocks: ExamBlockRow[]
+  /** What the event had when the form opened, so removed rows can be deleted. */
+  existing: { schoolIds: string[]; representativeIds: string[]; examBlockIds: string[] }
 }
 
-/** Convert a plain HH:mm time to a full ISO timestamp using the event date */
-function toTimestamp(time: string | null, date: string | null): string | null {
-  if (!time) return null
-  const d = date || hkToday()
-  return `${d}T${time}:00`
+const int = (v: string) => (v ? parseInt(v, 10) : null)
+
+function repFields(r: RepresentativeRow, eventDate: string | null) {
+  return {
+    name: r.name, role: r.role || null,
+    school_contact_id: r.school_contact_id || null,
+    school_id: r.school_id || null,
+    venue_room: r.venue_room || null,
+    available_from: toTimestamp(r.available_from || null, eventDate),
+    available_to: toTimestamp(r.available_to || null, eventDate),
+    slot_length_minutes: int(r.slot_length_minutes),
+    remarks: r.remarks || null,
+  }
 }
 
-/** Batch-insert sub-items (schools, representatives, exam blocks) after event creation */
-export async function saveEventSubItems(p: SaveSubItemsParams) {
-  if (p.isEngagement && p.selectedSchoolIds.length > 0) {
-    await Promise.all(p.selectedSchoolIds.map((schoolId) =>
-      addEventSchool({ event_id: p.eventId, school_id: schoolId })
-    ))
+function blockFields(b: ExamBlockRow, eventDate: string | null, idx: number) {
+  return {
+    subject: b.subject || null, name: b.name || null,
+    apply_year: b.apply_year || null,
+    duration_minutes: int(b.duration_minutes),
+    start_time: toTimestamp(b.start_time || null, eventDate),
+    end_time: toTimestamp(b.end_time || null, eventDate),
+    venue_room: b.venue_room || null, invigilator_names: b.invigilator_names || null,
+    capacity: int(b.capacity),
+    allowed_items: b.allowed_items || null, special_instructions: b.special_instructions || null,
+    sort_order: idx,
+  }
+}
+
+/**
+ * Save the event's schools, representatives and exam blocks after the event
+ * itself: add new rows, update kept ones, delete those taken out of the form.
+ * Returns the first problem, in words, or null when everything saved.
+ */
+export async function saveEventSubItems(p: SaveSubItemsParams): Promise<string | null> {
+  const results: Promise<ActionResult<unknown>>[] = []
+
+  if (p.isEngagement) {
+    const { toAdd, toRemove } = diffSchools(p.existing.schoolIds, p.selectedSchoolIds)
+    results.push(...toAdd.map(schoolId => addEventSchool({ event_id: p.eventId, school_id: schoolId })))
+    if (toRemove.length) results.push(removeEventSchools(p.eventId, toRemove))
   }
 
-  if (p.showRepresentatives && p.representatives.length > 0) {
-    const repResults = await Promise.all(p.representatives.filter((r) => r.name).map((r) =>
-      addRepresentative({
-        event_id: p.eventId, name: r.name, role: r.role || null,
-        school_contact_id: r.school_contact_id || null,
-        school_id: r.school_id || null,
-        venue_room: r.venue_room || null,
-        available_from: toTimestamp(r.available_from || null, p.eventDate),
-        available_to: toTimestamp(r.available_to || null, p.eventDate),
-        slot_length_minutes: r.slot_length_minutes ? parseInt(r.slot_length_minutes, 10) : null,
-        remarks: r.remarks || null,
-      })
-    ))
-    repResults.forEach((res, i) => {
-      if (!res.success) console.error(`Failed to save representative ${i}:`, res.error)
-    })
+  if (p.showRepresentatives) {
+    const { toInsert, toUpdate, toDelete } = diffRows(p.existing.representativeIds, p.representatives.filter(r => r.name || r.id))
+    results.push(...toInsert.map(r => addRepresentative({ event_id: p.eventId, ...repFields(r, p.eventDate) })))
+    results.push(...toUpdate.map(r => updateRepresentative(r.id, repFields(r, p.eventDate))))
+    results.push(...toDelete.map(id => removeRepresentative(id)))
   }
 
-  if (p.showExamBlocks && p.examBlocks.length > 0) {
-    await Promise.all(p.examBlocks.filter((b) => b.subject || b.name).map((b, idx) =>
-      addExamBlock({
-        event_id: p.eventId, subject: b.subject || null, name: b.name || null,
-        apply_year: b.apply_year || null,
-        duration_minutes: b.duration_minutes ? parseInt(b.duration_minutes, 10) : null,
-        start_time: b.start_time || null, end_time: b.end_time || null,
-        venue_room: b.venue_room || null, invigilator_names: b.invigilator_names || null,
-        capacity: b.capacity ? parseInt(b.capacity, 10) : null,
-        allowed_items: b.allowed_items || null, special_instructions: b.special_instructions || null,
-        sort_order: idx,
-      })
-    ))
+  if (p.showExamBlocks) {
+    const blocks = p.examBlocks.filter(b => b.subject || b.name || b.id)
+    const { toInsert, toUpdate, toDelete } = diffRows(p.existing.examBlockIds, blocks)
+    results.push(...toInsert.map(b => addExamBlock({ event_id: p.eventId, ...blockFields(b, p.eventDate, blocks.indexOf(b)) })))
+    results.push(...toUpdate.map(b => updateExamBlock(b.id, blockFields(b, p.eventDate, blocks.indexOf(b)))))
+    results.push(...toDelete.map(id => removeExamBlock(id)))
   }
+
+  const failed = (await Promise.all(results)).filter(r => !r.success)
+  if (failed.length === 0) return null
+  failed.forEach(r => console.error("Failed to save part of the event:", r.error))
+  return `The event was saved, but ${failed.length === 1 ? "one part" : `${failed.length} parts`} of it could not be: ${failed[0].error ?? "unknown error"}`
 }

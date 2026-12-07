@@ -157,6 +157,7 @@ function EnquirySheet({ open, onOpenChange }: { open: boolean; onOpenChange: (op
 export function AddStudentMenu() {
   const [enquiryOpen, setEnquiryOpen] = useAddParam("enquiry")
   const [studentOpen, setStudentOpen] = useState(false)
+  const [enquiryRun, setEnquiryRun] = useState(0)
   return (
     <>
       <DropdownMenu>
@@ -176,7 +177,11 @@ export function AddStudentMenu() {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <EnquirySheet open={enquiryOpen} onOpenChange={setEnquiryOpen} />
+      {/* A new key each time it opens, so a cancelled enquiry's choices never carry over. */}
+      <EnquirySheet key={enquiryRun} open={enquiryOpen} onOpenChange={next => {
+        setEnquiryOpen(next)
+        if (!next) setEnquiryRun(run => run + 1)
+      }} />
       <AddStudentSheet hideButton open={studentOpen} onOpenChange={setStudentOpen} />
     </>
   )

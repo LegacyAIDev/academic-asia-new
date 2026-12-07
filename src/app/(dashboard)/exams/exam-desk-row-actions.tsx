@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { CalendarClock, FileText, KeyRound, MoreHorizontal } from "lucide-react"
+import { CalendarClock, FileText, KeyRound, MoreHorizontal, UserX } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { RecordNotesDialog } from "@/components/features/record-notes-dialog"
@@ -42,7 +42,7 @@ export function ExamDeskRowActions({ bookingId, studentId, actions, canOpenBooki
   const [docsOpen, setDocsOpen] = useState(false)
   const docCount = accessDocs?.files.length ?? 0
 
-  const hasMore = Boolean(coverSlipHref || canOpenBooking || accessDocs)
+  const hasMore = Boolean(coverSlipHref || canOpenBooking || accessDocs || actions.correctToNoShow)
   return (
     <div className="flex items-center justify-end gap-1 whitespace-nowrap">
       {/* The one thing to do next for this row comes first, as a button. */}
@@ -83,6 +83,11 @@ export function ExamDeskRowActions({ bookingId, studentId, actions, canOpenBooki
             )}
             {canOpenBooking && (
               <DropdownMenuItem onSelect={() => setDrawerOpen(true)}><CalendarClock className="h-4 w-4" /> Open booking</DropdownMenuItem>
+            )}
+            {actions.correctToNoShow && (
+              <DropdownMenuItem disabled={isPending} onSelect={() => recordAttendance(bookingId, "no_show", studentId)}>
+                <UserX className="h-4 w-4" /> Change to no-show
+              </DropdownMenuItem>
             )}
             {accessDocs && (
               <DropdownMenuItem onSelect={() => setDocsOpen(true)}>

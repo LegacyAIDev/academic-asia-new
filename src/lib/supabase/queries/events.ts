@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { anyColumnContains, searchWords } from '@/lib/search-words'
 import { cachedList, LIST_TAGS } from './cached-lists'
 import { cookies } from 'next/headers'
 
@@ -205,7 +206,7 @@ export async function getEventsList(params: EventsListParams = {}): Promise<Even
 
   // Apply search filter
   if (search) {
-    query = query.or(`name.ilike.%${search}%,location.ilike.%${search}%`)
+    for (const word of searchWords(search)) query = query.or(anyColumnContains(word, ['name', 'location']))
   }
 
   // Apply date filters
@@ -273,7 +274,8 @@ export async function getEventById(id: string) {
       *,
       event_type:event_types!events_event_type_id_fkey(id, code, label, color),
       assigned_to_profile:profiles!events_assigned_to_fkey(id, first_name, surname, email_1),
-      scheduling_mode:scheduling_modes!events_scheduling_mode_id_fkey(code, label)
+      scheduling_mode:scheduling_modes!events_scheduling_mode_id_fkey(code, label),
+      admission_school:schools!school_id(id, name, city, country:countries!schools_country_id_fkey(label))
     `)
     .eq('id', id)
     .single()
@@ -320,7 +322,7 @@ export async function getEventRepresentatives(eventId: string) {
     .from('event_representatives')
     .select(`
       *,
-      school:schools!event_interviewers_school_id_fkey(id, name)
+      school:schools!school_id(id, name)
     `)
     .eq('event_id', eventId)
 
@@ -330,6 +332,54 @@ export async function getEventRepresentatives(eventId: string) {
   }
 
   return data ?? []
+}
+
+/** Exam sessions of a group-sitting event, in the order they were entered */
+export async function getEventExamBlocks(eventId: string) {
+  const cookieStore = await cookies()
+  const supabase = createClient(cookieStore)
+
+  const { data, error } = await supabase
+    .from('event_exam_blocks')
+    .select('*')
+    .eq('event_id', eventId)
+    .order('sort_order')
+
+  if (error) {
+    console.error('Error fetching event exam blocks:', error)
+    return []
+  }
+
+  return data ?? []
+}
+
+export type EventApplicant = {
+  id: string
+  student: { id: string; first_name: string | null; surname: string | null; student_code: string | null } | null
+  status: { label: string } | null
+}
+
+/** Students down for an event (student_event_applications), by surname */
+export async function getEventApplicants(eventId: string): Promise<EventApplicant[]> {
+  const cookieStore = await cookies()
+  const supabase = createClient(cookieStore)
+
+  const { data, error } = await supabase
+    .from('student_event_applications')
+    .select(`
+      id,
+      student:students!student_event_applications_student_id_fkey(id, first_name, surname, student_code),
+      status:event_application_statuses!student_event_applications_status_id_fkey(label)
+    `)
+    .eq('event_id', eventId)
+
+  if (error) {
+    console.error('Error fetching event applicants:', error)
+    return []
+  }
+
+  return (data ?? []).sort((a, b) =>
+    `${a.student?.surname ?? ''} ${a.student?.first_name ?? ''}`.localeCompare(`${b.student?.surname ?? ''} ${b.student?.first_name ?? ''}`))
 }
 
 /**

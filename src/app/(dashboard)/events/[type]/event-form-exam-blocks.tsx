@@ -63,11 +63,9 @@ export function EventFormExamBlocks({ examBlocks, onChange, profiles }: Props) {
           <div key={idx} className="rounded-lg border border-border p-4 space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-muted-foreground">Exam {idx + 1}</span>
-              {examBlocks.length > 1 && (
-                <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removeBlock(idx)}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              )}
+              <Button type="button" variant="ghost" size="icon" aria-label={`Remove exam ${idx + 1}`} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removeBlock(idx)}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">

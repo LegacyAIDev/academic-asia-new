@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { anyColumnContains, searchWords } from '@/lib/search-words'
 import { cachedList, LIST_TAGS } from './cached-lists'
 import { cookies } from 'next/headers'
 import type { StudentStatus, PlacementStatus, Course } from '@/types/models'
@@ -132,15 +133,7 @@ function filteredStudents(
   const searchTerm = (filters.search ?? '').trim()
   if (searchTerm) {
     const searchableColumns = ['first_name', 'surname', 'chinese_name', 'student_code', 'email']
-    const tokens = searchTerm
-      .split(/\s+/)
-      .slice(0, 6)
-      // Strip characters that would break PostgREST's or() filter grammar
-      .map((token) => token.replace(/[%,()"\\]/g, ''))
-      .filter(Boolean)
-    for (const token of tokens) {
-      query = query.or(searchableColumns.map((column) => `${column}.ilike.%${token}%`).join(','))
-    }
+    for (const word of searchWords(searchTerm)) query = query.or(anyColumnContains(word, searchableColumns))
   }
 
   if (filters.statusId != null) query = query.eq('status_id', filters.statusId)

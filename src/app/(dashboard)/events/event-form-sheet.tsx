@@ -72,6 +72,8 @@ export function EventFormSheet({ open, onOpenChange, typeSlug, eventId, title, d
               event={loaded.event}
               referenceData={loaded.referenceData}
               existingSchoolIds={loaded.existingSchoolIds}
+              existingRepresentatives={loaded.existingRepresentatives}
+              existingExamBlocks={loaded.existingExamBlocks}
               defaultEventType={eventId ? null : loaded.defaultEventType}
               onCancel={() => onOpenChange(false)}
               onDone={id => {
@@ -100,7 +102,7 @@ export function AddEventButton({ typeSlug, label }: { typeSlug: string; label: s
 
 /**
  * The edit drawer of an event page, opened by `?edit=<part>` (details, schools,
- * representatives, admission), so "Edit details" and every "Add schools"
+ * representatives, exam-sessions, admission), so "Edit details" and every "Add schools"
  * prompt open it at the right place; closing takes the parameter away.
  */
 export function EditEventSheet({ typeSlug, eventId, eventName }: { typeSlug: string; eventId: string; eventName: string }) {

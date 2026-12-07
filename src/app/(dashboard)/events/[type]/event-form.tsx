@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Save, Loader2 } from "lucide-react"
 import { createEvent, updateEvent, type CreateEventInput } from "@/lib/supabase/actions/events"
 import { saveEventSubItems } from "./event-form-save-sub-items"
+import { eventWhenProblem } from "@/lib/events/event-times"
+import { toast } from "sonner"
 import type { EventFormReferenceData, EventData } from "./event-form-types"
 import { EventFormBasicSection } from "./event-form-basic-section"
 import { EventFormDateTimeSection } from "./event-form-datetime-section"
@@ -25,6 +27,9 @@ export type EventFormProps = {
   referenceData: EventFormReferenceData
   /** Pre-loaded school IDs for E&G events in edit mode */
   existingSchoolIds?: string[]
+  /** The event's saved representatives and exam blocks, in edit mode */
+  existingRepresentatives?: RepresentativeRow[]
+  existingExamBlocks?: ExamBlockRow[]
   /** For a new event: the type of the page it was started from. */
   defaultEventType?: { id: number; categoryId: number | null } | null
   /** Called after a successful save instead of opening the event page; drawers use it. */
@@ -33,7 +38,7 @@ export type EventFormProps = {
   onCancel?: () => void
 }
 
-export function EventForm({ mode, eventType, event, referenceData, existingSchoolIds = [], defaultEventType = null, onDone, onCancel }: EventFormProps) {
+export function EventForm({ mode, eventType, event, referenceData, existingSchoolIds = [], existingRepresentatives = [], existingExamBlocks = [], defaultEventType = null, onDone, onCancel }: EventFormProps) {
   const router = useRouterWithProgress()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -50,8 +55,8 @@ export function EventForm({ mode, eventType, event, referenceData, existingSchoo
   const [admissionSchoolId, setAdmissionSchoolId] = useState<string | null>(event?.school_id ?? null)
 
   // A&A: repeatable sub-forms
-  const [representatives, setRepresentatives] = useState<RepresentativeRow[]>([])
-  const [examBlocks, setExamBlocks] = useState<ExamBlockRow[]>([])
+  const [representatives, setRepresentatives] = useState<RepresentativeRow[]>(existingRepresentatives)
+  const [examBlocks, setExamBlocks] = useState<ExamBlockRow[]>(existingExamBlocks)
 
   // School contacts for representative dropdown — combines engagement multi-select + admission single school
   const [fetchedContacts, setFetchedContacts] = useState<SchoolContactOption[]>([])
@@ -98,6 +103,11 @@ export function EventForm({ mode, eventType, event, referenceData, existingSchoo
       setError("Choose the event type")
       return
     }
+    const whenProblem = eventWhenProblem({ start_date: str("start_date"), end_date: str("end_date"), start_time: str("start_time"), end_time: str("end_time") })
+    if (whenProblem) {
+      setError(whenProblem)
+      return
+    }
 
     const input: CreateEventInput = {
       event_type_id: int("event_type_id")!,
@@ -136,11 +146,18 @@ export function EventForm({ mode, eventType, event, referenceData, existingSchoo
       const eventId = mode === "create" ? result.data?.id : event?.id
       if (!eventId) { setError("Missing event ID"); return }
 
-      await saveEventSubItems({
+      const subItemsProblem = await saveEventSubItems({
         eventId, eventDate: input.start_date ?? null,
         isEngagement, showRepresentatives, showExamBlocks,
         selectedSchoolIds, representatives, examBlocks,
+        existing: {
+          schoolIds: existingSchoolIds,
+          representativeIds: existingRepresentatives.flatMap(r => r.id ? [r.id] : []),
+          examBlockIds: existingExamBlocks.flatMap(b => b.id ? [b.id] : []),
+        },
       })
+      // The event itself is saved, so carry on to it; its page shows what did save.
+      if (subItemsProblem) toast.error(subItemsProblem, { duration: 10000 })
       if (onDone) onDone(eventId)
       else router.push(`/events/${eventType}/${eventId}`)
     })
@@ -148,12 +165,6 @@ export function EventForm({ mode, eventType, event, referenceData, existingSchoo
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {error && (
-        <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
-          {error}
-        </div>
-      )}
-
       <EventFormBasicSection
         referenceData={referenceData}
         selectedCategoryId={selectedCategoryId}
@@ -205,6 +216,8 @@ export function EventForm({ mode, eventType, event, referenceData, existingSchoo
 
       {/* Actions: kept in view at the foot, so Save never needs a scroll */}
       <div className="sticky bottom-0 z-10 -mx-1 flex items-center justify-end gap-3 border-t bg-background/95 px-1 py-3 backdrop-blur">
+        {/* Next to Save, so it is seen wherever the form is scrolled to */}
+        {error && <p role="alert" className="mr-auto text-sm text-destructive">{error}</p>}
         {onCancel ? (
           <Button variant="outline" type="button" onClick={onCancel}>Cancel</Button>
         ) : (

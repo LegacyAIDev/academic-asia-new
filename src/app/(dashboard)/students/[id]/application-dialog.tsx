@@ -1,6 +1,7 @@
 "use client"
 
 import { DialogCloseButton } from "@/components/forms/dialog-close-button"
+import { toast } from "sonner"
 import { FormField } from "@/components/forms/form-field"
 import { ConfirmDeleteButton } from "@/components/features/confirm-delete-button"
 import { useRef, useState, useTransition, useMemo } from "react"
@@ -183,6 +184,8 @@ export function ApplicationDialog({
 
   // The event's own date is saved with the application (event_date below).
   const selectedEvent = events.find(ev => ev.id === selectedEventId)
+  // An imported application with an event date but no linked event, and no event picked now.
+  const keepsImportedEventDate = !selectedEventId && !application?.event_id
   const handleEventSelect = (eventId: string) => setSelectedEventId(eventId)
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -204,8 +207,10 @@ export function ApplicationDialog({
       scholarship_detail: (formData.get("scholarship_detail") as string) || null,
       scholarship_types: scholarshipTypes.length > 0 ? scholarshipTypes : null,
       event_id: selectedEventId || null,
-      event_date: selectedEvent?.start_date ?? null,
-      event_time: selectedEvent?.start_time?.slice(0, 5) ?? null,
+      // Imported applications can carry an event date with no linked event;
+      // an edit that leaves the event alone keeps that date (QA, Dec).
+      event_date: selectedEvent ? selectedEvent.start_date ?? null : keepsImportedEventDate ? application?.event_date ?? null : null,
+      event_time: selectedEvent ? selectedEvent.start_time?.slice(0, 5) ?? null : keepsImportedEventDate ? application?.event_time ?? null : null,
       music_audition: (formData.get("music_audition") as string) || null,
       result_remarks: (formData.get("result_remarks") as string) || null,
       remarks_to_school: (formData.get("remarks_to_school") as string) || null,
@@ -235,7 +240,7 @@ export function ApplicationDialog({
           const hasDepositData = depAmount || depDiscount || depositDate || depRemarks
 
           if (hasDepositData) {
-            await createApplicationDeposit({
+            const deposit = await createApplicationDeposit({
               application_id: result.data.id,
               deposit_date: formatDateValue(depositDate),
               amount: depAmount ? parseFloat(depAmount) : null,
@@ -243,6 +248,8 @@ export function ApplicationDialog({
               has_commission: depositCommission,
               remarks: depRemarks,
             }, studentId)
+            // The application is saved either way; say what did not come with it.
+            if (!deposit.success) toast.warning(`Application saved, but the deposit was not: ${deposit.error ?? "please add it again"}`)
           }
 
           // Save exam booking if any exam field was filled
@@ -254,7 +261,7 @@ export function ApplicationDialog({
           const hasExamData = examSubject || examYear || examPrefDate || examRemarks
 
           if (hasExamData) {
-            await createIndividualExam({
+            const exam = await createIndividualExam({
               student_id: studentId,
               school_id: input.school_id,
               application_id: result.data.id,
@@ -267,6 +274,7 @@ export function ApplicationDialog({
               remarks: examRemarks,
               status_id: 1,
             }, studentId)
+            if (!exam.success) toast.warning(`Application saved, but the exam request was not: ${exam.error ?? "please add it again"}`)
           }
 
           // Staged attachments could not be linked before the row existed.

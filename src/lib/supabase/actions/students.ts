@@ -9,7 +9,7 @@ import { assertAccess } from '@/lib/permissions/guard'
 import { ACCESS, MODULES } from '@/lib/permissions/modules'
 import { purgeOwnerStorage } from '@/lib/supabase/actions/record-attachments'
 import { getPresentSchoolName } from '@/lib/supabase/queries/present-schools'
-import { nextStudentCode } from '@/lib/students/student-code'
+import { insertStudentWithCode } from '@/lib/students/student-code'
 import { linkSibling } from '@/lib/supabase/student-siblings'
 
 export type CreateStudentInput = {
@@ -91,27 +91,20 @@ export async function createStudent(
     const cookieStore = await cookies()
     const supabase = createClient(cookieStore)
 
-    const newCode = await nextStudentCode(supabase)
-
     const withSchool = await withListSchoolName(input)
     if (!withSchool) return UNKNOWN_SCHOOL
 
     const studentData: StudentInsert = {
       ...withSchool,
-      student_code: newCode,
       // Every new case starts as an enquiry (New while that status does not exist).
       status_id: input.status_id ?? (await startingStatusId(supabase)),
     }
 
-    const { data, error } = await supabase
-      .from('students')
-      .insert(studentData)
-      .select('id')
-      .single()
+    const { data, error } = await insertStudentWithCode(supabase, studentData)
 
-    if (error) {
+    if (error || !data) {
       console.error('Error creating student:', error)
-      return { success: false, error: error.message }
+      return { success: false, error: error?.message ?? 'Failed to create student' }
     }
 
     const newId = (data as { id: string }).id

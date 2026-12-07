@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react"
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -31,9 +30,13 @@ export function DeleteEventDialog({ eventId, eventName, eventType, open: control
   const [ownOpen, setOwnOpen] = useState(false)
   const controlled = controlledOpen !== undefined
   const open = controlled ? controlledOpen : ownOpen
-  const setOpen = (next: boolean) => (controlled ? onOpenChange?.(next) : setOwnOpen(next))
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
+  const setOpen = (next: boolean) => {
+    if (!next) setError(null)
+    if (controlled) onOpenChange?.(next)
+    else setOwnOpen(next)
+  }
 
   const handleDelete = () => {
     setError(null)
@@ -66,14 +69,15 @@ export function DeleteEventDialog({ eventId, eventName, eventType, open: control
               <AlertDialogTitle className="text-lg">Delete Event</AlertDialogTitle>
               <AlertDialogDescription>
                 Are you sure you want to delete <strong className="text-foreground">{eventName}</strong>?
-                This will also remove all associated schools, interviewers, and schedules.
+                This will also remove its schools, representatives, exam sessions and booked sessions.
+                An event students have applied to cannot be deleted until their applications are removed.
                 This action cannot be undone.
               </AlertDialogDescription>
             </div>
           </div>
         </AlertDialogHeader>
         {error && (
-          <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+          <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
             {error}
           </div>
         )}
@@ -81,8 +85,9 @@ export function DeleteEventDialog({ eventId, eventName, eventType, open: control
           <AlertDialogCancel disabled={isPending} className="rounded-lg">
             Cancel
           </AlertDialogCancel>
-          <AlertDialogAction
-            onClick={handleDelete}
+          {/* A plain button, so the dialog stays open to show why a delete was refused */}
+          <Button
+            onClick={e => { e.preventDefault(); handleDelete() }}
             disabled={isPending}
             className="rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 gap-2"
           >
@@ -97,7 +102,7 @@ export function DeleteEventDialog({ eventId, eventName, eventType, open: control
                 Delete Event
               </>
             )}
-          </AlertDialogAction>
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

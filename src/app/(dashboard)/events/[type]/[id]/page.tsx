@@ -5,10 +5,12 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Panel, PanelEmpty } from "@/components/ui/panel"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { getEventById, getEventSchools, getEventRepresentatives, URL_TO_TYPE_CODE, EVENT_TYPE_LABELS } from "@/lib/supabase/queries/events"
+import { getEventById, getEventSchools, getEventRepresentatives, getEventExamBlocks, getEventApplicants, URL_TO_TYPE_CODE, EVENT_TYPE_LABELS } from "@/lib/supabase/queries/events"
 import { canAccess, requireAccess } from "@/lib/permissions/guard"
 import { ACCESS, MODULES } from "@/lib/permissions/modules"
 import { hkToday } from "@/lib/hk-day"
+import { timeOfDay } from "@/lib/events/event-times"
+import { AddEventStudent } from "./add-event-student"
 import { EventHeaderActions } from "./event-header-actions"
 import { EditEventButton, EditEventSheet } from "../../event-form-sheet"
 
@@ -30,8 +32,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 /**
  * One event on one page: what and when, a prompt for the next thing to set up,
- * then the schools and representatives taking part. Every edit opens the
- * edit drawer at the right part of the form.
+ * then the schools, representatives, exam sessions and students taking part.
+ * Every edit opens the edit drawer at the right part of the form.
  */
 export default async function EventDetailPage({ params }: { params: Promise<{ type: string; id: string }> }) {
   await requireAccess(MODULES.EVENTS)
@@ -39,14 +41,22 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ty
   const typeCode = URL_TO_TYPE_CODE[type]
   if (!typeCode) notFound()
 
-  const [event, schools, representatives, canWrite] = await Promise.all([
-    getEventById(id), getEventSchools(id), getEventRepresentatives(id), canAccess(MODULES.EVENTS, ACCESS.WRITE),
+  const [event, eventSchools, representatives, examBlocks, applicants, canWrite, canAddStudents, canSearchStudents] = await Promise.all([
+    getEventById(id), getEventSchools(id), getEventRepresentatives(id), getEventExamBlocks(id), getEventApplicants(id),
+    canAccess(MODULES.EVENTS, ACCESS.WRITE), canAccess(MODULES.STUDENTS, ACCESS.WRITE), canAccess(MODULES.SCHEDULER),
   ])
   if (!event) notFound()
+
+  // An admission event keeps its one school on the event itself (events.school_id).
+  const ownSchool = event.admission_school
+  const schools = ownSchool && !eventSchools.some(es => es.school_id === ownSchool.id)
+    ? [{ id: `event-school-${ownSchool.id}`, school_id: ownSchool.id, school: ownSchool, is_confirmed: null, application_deadline: null }, ...eventSchools]
+    : eventSchools
 
   const typeLabel = EVENT_TYPE_LABELS[typeCode]
   const admission = ADMISSION_TYPES.has(typeCode)
   const oneToOne = event.scheduling_mode?.code === "one_to_one"
+  const groupSitting = event.scheduling_mode?.code === "group_sitting"
   const today = hkToday()
   const past = Boolean(event.end_date ?? event.start_date) && (event.end_date ?? event.start_date)! < today
   const dates = [longDate(event.start_date), event.end_date && event.end_date !== event.start_date ? longDate(event.end_date) : null].filter(Boolean).join(" to ")
@@ -57,6 +67,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ty
     : schools.length === 0 ? { text: admission ? "Choose the school this event is for." : "Add the schools taking part.", part: admission ? "admission" : "schools", label: admission ? "Choose school" : "Add schools" }
     : oneToOne && representatives.length === 0 ? { text: "Add the school's representatives and when they are free, so 1-to-1 sessions can be booked.", part: "representatives", label: "Add representatives" }
     : oneToOne ? { text: "Representatives are set. Book students into their sessions.", href: `/events/${type}/${id}/scheduler`, label: "Schedule sessions" }
+    : groupSitting && examBlocks.length === 0 ? { text: "Add the exam sessions: subject, time, room and places.", part: "exam-sessions", label: "Add exam sessions" }
     : null
 
   return (
@@ -110,6 +121,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ty
         <Panel title="At a glance">
           <dl className="-my-2 divide-y">
             <Row label="Schools">{schools.length ? schools.length : <span className="text-muted-foreground">None yet</span>}</Row>
+            <Row label="Students">{applicants.length ? applicants.length : <span className="text-muted-foreground">None yet</span>}</Row>
             {(admission || representatives.length > 0) && <Row label="Representatives">{representatives.length ? representatives.length : <span className="text-muted-foreground">None yet</span>}</Row>}
             <Row label="Added">{event.created_at ? new Date(event.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null}</Row>
             <Row label="Last changed">{event.updated_at ? new Date(event.updated_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null}</Row>
@@ -199,6 +211,82 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ty
           )}
         </Panel>
       )}
+
+      {(groupSitting || examBlocks.length > 0) && (
+        <Panel
+          title="Exam sessions"
+          count={examBlocks.length}
+          flush={examBlocks.length > 0}
+          action={canWrite && examBlocks.length > 0 ? <EditEventButton part="exam-sessions" size="sm" className="h-8">Change exam sessions</EditEventButton> : null}
+        >
+          {examBlocks.length === 0 ? (
+            <PanelEmpty
+              title="No exam sessions yet"
+              action={canWrite ? <EditEventButton part="exam-sessions" size="sm" className="h-8 gap-1.5"><Plus className="h-3.5 w-3.5" /> Add exam sessions</EditEventButton> : null}
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-4">Exam</TableHead>
+                  <TableHead>Time</TableHead>
+                  <TableHead>Room</TableHead>
+                  <TableHead className="pr-4">Places</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {examBlocks.map(block => (
+                  <TableRow key={block.id}>
+                    <TableCell className="pl-4 font-medium">
+                      {[block.subject, block.name].filter(Boolean).join(": ") || "Exam"}
+                      {block.apply_year && <span className="ml-2 text-xs font-normal text-muted-foreground">{block.apply_year}</span>}
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {[timeOfDay(block.start_time), timeOfDay(block.end_time)].filter(Boolean).join(" to ") || (block.duration_minutes ? `${block.duration_minutes} min` : "—")}
+                    </TableCell>
+                    <TableCell className="text-sm">{block.venue_room ?? "—"}</TableCell>
+                    <TableCell className="pr-4 text-sm tabular-nums">{block.capacity ?? "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Panel>
+      )}
+
+      <Panel
+        title="Students"
+        count={applicants.length}
+        flush={applicants.length > 0}
+        action={canAddStudents && canSearchStudents ? <AddEventStudent eventId={id} /> : null}
+      >
+        {applicants.length === 0 ? (
+          <PanelEmpty title="No students yet">Students down for this event, added here or from a student&apos;s Events tab.</PanelEmpty>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="pl-4">Student</TableHead>
+                <TableHead>Code</TableHead>
+                <TableHead className="pr-4">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {applicants.map(app => (
+                <TableRow key={app.id}>
+                  <TableCell className="pl-4 font-medium">
+                    {app.student
+                      ? <Link href={`/students/${app.student.id}?tab=events`} className="hover:text-brand-navy hover:underline">{[app.student.first_name, app.student.surname].filter(Boolean).join(" ") || "Unnamed"}</Link>
+                      : "Unknown student"}
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{app.student?.student_code ?? "—"}</TableCell>
+                  <TableCell className="pr-4 text-sm">{app.status?.label ?? "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Panel>
     </div>
   )
 }

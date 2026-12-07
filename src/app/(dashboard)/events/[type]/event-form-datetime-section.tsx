@@ -7,6 +7,7 @@ import { DateField } from "@/components/ui/date-field"
 import type { EventData } from "./event-form-types"
 import { inputStyles } from "./event-form-types"
 import { EventFormSection } from "./event-form-section"
+import { eventWhenProblem } from "@/lib/events/event-times"
 
 type Props = {
   event?: EventData | null
@@ -34,6 +35,7 @@ export function EventFormDateTimeSection({ event }: Props) {
   const [startTime, setStartTime] = useState(event?.start_time?.slice(0, 5) ?? "")
   const [endTime, setEndTime] = useState(event?.end_time?.slice(0, 5) ?? "")
   const worked = minutesBetween(startTime, endTime)
+  const problem = eventWhenProblem({ start_date: startDate, end_date: endDate, start_time: startTime || null, end_time: endTime || null })
 
   const changeStart = (value: string | null) => {
     if (!endDate || endDate === startDate) setEndDate(value)
@@ -60,6 +62,7 @@ export function EventFormDateTimeSection({ event }: Props) {
           <Input id="end_time" name="end_time" type="time" className={inputStyles} value={endTime} onChange={e => setEndTime(e.target.value)} />
         </div>
       </div>
+      {problem && <p className="text-sm text-destructive">{problem}.</p>}
       {worked !== null ? (
         <p className="text-sm text-muted-foreground">
           <input type="hidden" name="duration_minutes" value={worked} />

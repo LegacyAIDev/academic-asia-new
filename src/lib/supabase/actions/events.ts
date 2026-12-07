@@ -5,8 +5,11 @@ import { revalidatePath, updateTag } from 'next/cache'
 import { LIST_TAGS } from '@/lib/supabase/queries/cached-lists'
 import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { assertAccess } from '@/lib/permissions/guard'
 import { ACCESS, MODULES } from '@/lib/permissions/modules'
+import { eventWhenProblem } from '@/lib/events/event-times'
+import { deleteEventBlocker } from '@/lib/events/delete-blocker'
 
 export type CreateEventInput = {
   event_type_id: number
@@ -38,6 +41,8 @@ export async function createEvent(input: CreateEventInput): Promise<ActionResult
   if (denied) return denied
   if (!input.event_type_id) return { success: false, error: 'Choose the event type' }
   if (!input.name?.trim()) return { success: false, error: 'Enter the event name' }
+  const whenProblem = eventWhenProblem(input)
+  if (whenProblem) return { success: false, error: whenProblem }
 
   try {
     const cookieStore = await cookies()
@@ -96,6 +101,18 @@ export async function updateEvent(id: string, input: Partial<CreateEventInput>):
     const cookieStore = await cookies()
     const supabase = createClient(cookieStore)
 
+    // Dates and times are checked together, so fill in any the change leaves out.
+    const whenKeys = ['start_date', 'end_date', 'start_time', 'end_time'] as const
+    if (whenKeys.some(k => k in input)) {
+      let when: Partial<CreateEventInput> = input
+      if (!whenKeys.every(k => k in input)) {
+        const { data: current } = await supabase.from('events').select('start_date, end_date, start_time, end_time').eq('id', id).single()
+        when = { ...current, ...input }
+      }
+      const whenProblem = eventWhenProblem(when)
+      if (whenProblem) return { success: false, error: whenProblem }
+    }
+
     const { error } = await supabase
       .from('events')
       .update({
@@ -131,14 +148,39 @@ export async function deleteEvent(id: string): Promise<ActionResult> {
     const cookieStore = await cookies()
     const supabase = createClient(cookieStore)
 
-    // First delete related records (cascading isn't always set up)
-    await Promise.all([
-      supabase.from('event_schools').delete().eq('event_id', id),
-      supabase.from('event_representatives').delete().eq('event_id', id),
-      supabase.from('event_schedules').delete().eq('event_id', id),
-      supabase.from('event_exams').delete().eq('event_id', id),
-      supabase.from('event_results').delete().eq('event_id', id),
+    // Students' records point at the event: refuse rather than delete or
+    // unlink them, before anything of the event's own is removed.
+    const countOf = (table: 'student_event_applications' | 'student_applications' | 'students', column: string) =>
+      supabase.from(table).select('id', { count: 'exact', head: true }).eq(column, id)
+    const [eventApps, schoolApps, leads] = await Promise.all([
+      countOf('student_event_applications', 'event_id'),
+      countOf('student_applications', 'event_id'),
+      countOf('students', 'lead_source_event_id'),
     ])
+    const countError = eventApps.error ?? schoolApps.error ?? leads.error
+    if (countError) {
+      console.error('Error checking what refers to the event:', countError)
+      return { success: false, error: countError.message }
+    }
+    const blocker = deleteEventBlocker({ eventApplications: eventApps.count ?? 0, schoolApplications: schoolApps.count ?? 0, leadSources: leads.count ?? 0 })
+    if (blocker) return { success: false, error: blocker }
+
+    // Then the event's own rows (cascading isn't always set up); sessions
+    // first, as they point at the representatives.
+    const admin = createAdminClient() // no DELETE policy on these tables; access checked above
+    const sessions = await admin.from('event_schedules').delete().eq('event_id', id)
+    const results = [sessions, ...await Promise.all([
+      admin.from('event_schools').delete().eq('event_id', id),
+      admin.from('event_representatives').delete().eq('event_id', id),
+      supabase.from('event_exam_blocks').delete().eq('event_id', id),
+      admin.from('event_exams').delete().eq('event_id', id),
+      admin.from('event_results').delete().eq('event_id', id),
+    ])]
+    const failed = results.find(r => r.error)?.error
+    if (failed) {
+      console.error('Error deleting event rows:', failed)
+      return { success: false, error: failed.message }
+    }
 
     const { error } = await supabase
       .from('events')
@@ -147,6 +189,7 @@ export async function deleteEvent(id: string): Promise<ActionResult> {
 
     if (error) {
       console.error('Error deleting event:', error)
+      if (error.code === '23503') return { success: false, error: 'Other records still refer to this event; change those first.' }
       return { success: false, error: error.message }
     }
 
@@ -199,6 +242,31 @@ export async function addEventSchool(input: CreateEventSchoolInput): Promise<Act
   } catch (err) {
     console.error('Error in addEventSchool:', err)
     return { success: false, error: 'Failed to add school to event' }
+  }
+}
+
+/** Take schools off an event (the edit drawer's school picker) */
+export async function removeEventSchools(eventId: string, schoolIds: string[]): Promise<ActionResult> {
+  const denied = await assertAccess(MODULES.EVENTS, ACCESS.WRITE)
+  if (denied) return denied
+  if (schoolIds.length === 0) return { success: true }
+
+  try {
+    // event_* link tables ship no DELETE policy, so a delete through the user's client removes nothing, silently; the access check above gates this.
+    const { error } = await createAdminClient()
+      .from('event_schools')
+      .delete()
+      .eq('event_id', eventId)
+      .in('school_id', schoolIds)
+    if (error) {
+      console.error('Error removing event schools:', error)
+      return { success: false, error: error.message }
+    }
+    revalidatePath('/events')
+    return { success: true }
+  } catch (err) {
+    console.error('Error in removeEventSchools:', err)
+    return { success: false, error: 'Failed to remove schools from event' }
   }
 }
 

@@ -25,6 +25,9 @@ export async function createApplicationDeposit(
 ): Promise<ActionResult<{ id: string }>> {
   const denied = await assertAccess(MODULES.STUDENTS, ACCESS.WRITE)
   if (denied) return denied
+  for (const [label, value] of [['Amount', input.amount], ['Discount', input.discount]] as const) {
+    if (value != null && (!Number.isFinite(value) || value < 0)) return { success: false, error: `${label} cannot be negative` }
+  }
 
   try {
     const cookieStore = await cookies()
