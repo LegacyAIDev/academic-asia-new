@@ -31,9 +31,22 @@ async function launch(): Promise<Browser> {
 
   if (process.env.VERCEL) {
     const chromium = (await import('@sparticuz/chromium')).default
+    // The serverless Chromium ships no Chinese fonts, so Chinese names, remarks
+    // and paper titles printed blank (UAT, Dec). Installed before launch so
+    // fontconfig falls back to it for any glyph the page fonts lack.
+    // executablePath() unpacks the bundled fonts into /tmp/fonts, the folder
+    // fontconfig reads, so the extra font is copied in after it (what the
+    // package's removed chromium.font() used to do).
+    const executablePath = await chromium.executablePath()
+    const { copyFile, mkdir } = await import('node:fs/promises')
+    const { join } = await import('node:path')
+    const { tmpdir } = await import('node:os')
+    const fontDir = join(tmpdir(), 'fonts')
+    await mkdir(fontDir, { recursive: true })
+    await copyFile(join(process.cwd(), 'src/lib/pdf/fonts/NotoSansTC.ttf'), join(fontDir, 'NotoSansTC.ttf'))
     return puppeteer.launch({
       args: chromium.args,
-      executablePath: await chromium.executablePath(),
+      executablePath,
       headless: true,
     })
   }

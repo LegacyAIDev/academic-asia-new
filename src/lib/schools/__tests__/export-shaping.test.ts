@@ -197,6 +197,19 @@ describe('resolveCurrentFee', () => {
     expect(resolved?.bands).toHaveLength(1)
   })
 
+  it('reads the year levels saved in the fee form, so a Year 9 fee is not "All years" (UAT, Dec)', () => {
+    const fees = [
+      fee({ financial_year: '2026-27', fee_type_id: COURSE, amount: 18000, year_levels: 'Year 9' }),
+      fee({ financial_year: '2026-27', fee_type_id: COURSE, amount: 19000, year_levels: 'Year 10,Year 11' }),
+      fee({ financial_year: '2026-27', fee_type_id: COURSE, amount: 500, year_levels: 'All' }),
+    ]
+    expect(resolveCurrentFee(fees, COURSE)?.bands.map(b => [b.yearLevelFrom, b.yearLevelTo, b.amount])).toEqual([
+      ['Year 9', 'Year 9', 18000],
+      ['Year 10', 'Year 11', 19000],
+      [null, null, 500],
+    ])
+  })
+
   it('orders bands by year level, not lexically', () => {
     const fees = [
       fee({ fee_type_id: COURSE, amount: 59166, year_level_from: 'Year 12', year_level_to: 'Year 13' }),

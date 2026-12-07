@@ -1,6 +1,8 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useRef, useState, useTransition } from "react"
+import { toast } from "sonner"
+import { readFields, saveOnEnter } from "@/lib/forms/read-fields"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -39,12 +41,16 @@ export function NewExamForm({ applicationId, studentId, schoolId, defaultYear, o
   const [prefDate, setPrefDate] = useState<Date | undefined>(undefined)
   const [dateOpen, setDateOpen] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const fd = new FormData(e.currentTarget)
+  const fieldsRef = useRef<HTMLDivElement>(null)
+
+  // Not a <form>: this sits inside the application form, and a nested form
+  // submitted (and closed) the application instead of saving this.
+  const handleSubmit = () => {
+    if (isPending) return
+    const fd = readFields(fieldsRef.current)
 
     startTransition(async () => {
-      await createIndividualExam({
+      const result = await createIndividualExam({
         student_id: studentId,
         school_id: schoolId,
         application_id: applicationId,
@@ -57,12 +63,16 @@ export function NewExamForm({ applicationId, studentId, schoolId, defaultYear, o
         remarks: (fd.get("exam_remarks") as string) || null,
         status_id: 1,
       }, studentId)
+      if (!result.success) {
+        toast.error(result.error ?? "Could not save the exam request")
+        return
+      }
       onDone()
     })
   }
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-lg border border-dashed border-violet-300 bg-violet-50/50 dark:bg-violet-950/20 p-3 space-y-3">
+    <div ref={fieldsRef} onKeyDown={event => saveOnEnter(event, handleSubmit)} className="rounded-lg border border-dashed border-violet-300 bg-violet-50/50 dark:bg-violet-950/20 p-3 space-y-3">
       <div className="grid grid-cols-3 gap-3">
         <div className="space-y-1">
           <Label className="text-xs text-muted-foreground">Subject</Label>
@@ -93,7 +103,7 @@ export function NewExamForm({ applicationId, studentId, schoolId, defaultYear, o
           <Label className="text-xs text-muted-foreground">Preferred Date</Label>
           <Popover open={dateOpen} onOpenChange={setDateOpen}>
             <PopoverTrigger asChild>
-              <Button variant="outline" className={`w-full justify-start font-normal ${inputStyles}`}>
+              <Button type="button" variant="outline" className={`w-full justify-start font-normal ${inputStyles}`}>
                 <CalendarDays className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                 {formatDateDisplay(prefDate) ?? <span className="text-muted-foreground">Select</span>}
               </Button>
@@ -114,11 +124,11 @@ export function NewExamForm({ applicationId, studentId, schoolId, defaultYear, o
       </div>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onDone} className="text-xs h-8">Cancel</Button>
-        <Button type="submit" size="sm" disabled={isPending} className="text-xs h-8 gap-1">
+        <Button type="button" onClick={handleSubmit} size="sm" disabled={isPending} className="text-xs h-8 gap-1">
           {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
           Add Exam
         </Button>
       </div>
-    </form>
+    </div>
   )
 }

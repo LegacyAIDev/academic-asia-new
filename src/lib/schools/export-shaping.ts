@@ -232,6 +232,20 @@ export function resolveIbColumns(rows: RawAcademicResult[]): ExamColumns {
  * Bands are ordered by starting year level using the explicit ordinal in
  * year-levels.ts — a string sort puts "Year 10" before "Year 9".
  */
+/**
+ * The bands one fee row covers. Imported fees carry a from/to range; fees
+ * saved in the app carry the chosen year levels ("Year 9", "Year 10,Year 11"),
+ * one band per level here, which mergeFeeBands then joins where adjacent. With
+ * neither, or "All", the fee is for all years.
+ */
+function feeBandsOf(f: RawFee): FeeBand[] {
+  const amount = f.amount as number
+  if (f.year_level_from || f.year_level_to) return [{ yearLevelFrom: f.year_level_from, yearLevelTo: f.year_level_to, amount }]
+  const levels = (f.year_levels ?? '').split(',').map((l) => l.trim()).filter((l) => l && l !== 'All')
+  if (levels.length === 0) return [{ yearLevelFrom: null, yearLevelTo: null, amount }]
+  return levels.map((level) => ({ yearLevelFrom: level, yearLevelTo: level, amount }))
+}
+
 export function resolveCurrentFee(fees: RawFee[], courseFeeTypeId: number): SchoolFees | null {
   const courseFees = fees.filter(
     (f) =>
@@ -249,11 +263,7 @@ export function resolveCurrentFee(fees: RawFee[], courseFeeTypeId: number): Scho
 
   const bands: FeeBand[] = courseFees
     .filter((f) => f.financial_year === latestYear)
-    .map((f) => ({
-      yearLevelFrom: f.year_level_from,
-      yearLevelTo: f.year_level_to,
-      amount: f.amount as number,
-    }))
+    .flatMap((f) => feeBandsOf(f))
     .sort((a, b) => compareYearLevel(a.yearLevelFrom, b.yearLevelFrom))
 
   // Fee remarks repeat across the year's rows; the first non-empty one is the

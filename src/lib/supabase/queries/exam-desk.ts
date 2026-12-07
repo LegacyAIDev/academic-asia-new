@@ -41,6 +41,8 @@ export type ExamDeskBooking = {
     /** This candidate's own attendance and exam record (absent on bookings made before they existed). */
     attendance?: string | null
     exam_id?: string | null
+    /** The application this candidate sits the exam for; candidates in one group can apply to different schools. */
+    application?: { entry_year: number | null; school: ExamDeskSchool | null } | null
     student: ExamDeskStudent | null
   }[]
 }
@@ -52,6 +54,7 @@ const EXAM_DESK_SELECT = `id, title, booking_type, status, attendance, start_at,
   school:schools(id, name),
   application:student_applications!scheduler_bookings_application_id_fkey(entry_year, school:schools(id, name)),
   attendees:scheduler_booking_attendees(student_id, profile_id, role, seat_no, attendance, exam_id,
+    application:student_applications(entry_year, school:schools(id, name)),
     student:students(id, first_name, surname, student_code))`
 
 /**

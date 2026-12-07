@@ -22,6 +22,9 @@ export type ExamDeskCandidate = {
   /** Recorded for this candidate; bookings from before per-candidate attendance fall back to the booking's. */
   attendance: Attendance
   examId: string | null
+  /** The school of the application this candidate sits for; null falls back to the booking's school. */
+  school: { id: string; name: string | null } | null
+  entryYear: number | null
 }
 
 type Attendance = 'show_up' | 'no_show' | null
@@ -64,12 +67,18 @@ type CandidateSource = {
   student: ExamDeskStudent | null
   attendance?: string | null
   exam_id?: string | null
-  attendees: { role: string; seat_no: number | null; attendance?: string | null; exam_id?: string | null; student: ExamDeskStudent | null }[]
+  attendees: {
+    role: string; seat_no: number | null; attendance?: string | null; exam_id?: string | null
+    application?: { entry_year: number | null; school: { id: string; name: string | null } | null } | null
+    student: ExamDeskStudent | null
+  }[]
 }
 
 const asAttendance = (value: string | null | undefined): Attendance => (value === 'show_up' || value === 'no_show' ? value : null)
 
-function toCandidate(student: ExamDeskStudent, seatNo: number | null, attendance: Attendance, examId: string | null): ExamDeskCandidate {
+type CandidateApplication = { entry_year: number | null; school: { id: string; name: string | null } | null } | null | undefined
+
+function toCandidate(student: ExamDeskStudent, seatNo: number | null, attendance: Attendance, examId: string | null, application?: CandidateApplication): ExamDeskCandidate {
   return {
     studentId: student.id,
     name: personName(student) || 'Unnamed student',
@@ -78,6 +87,8 @@ function toCandidate(student: ExamDeskStudent, seatNo: number | null, attendance
     seatNo,
     attendance,
     examId,
+    school: application?.school ?? null,
+    entryYear: application?.entry_year ?? null,
   }
 }
 
@@ -86,7 +97,7 @@ export function examCandidates(booking: CandidateSource): ExamDeskCandidate[] {
   const bookingAttendance = asAttendance(booking.attendance)
   const candidates = booking.attendees
     .filter(a => a.role === 'candidate' && a.student)
-    .map(a => toCandidate(a.student as ExamDeskStudent, a.seat_no, asAttendance(a.attendance) ?? bookingAttendance, a.exam_id ?? null))
+    .map(a => toCandidate(a.student as ExamDeskStudent, a.seat_no, asAttendance(a.attendance) ?? bookingAttendance, a.exam_id ?? null, a.application))
     .sort((a, b) => {
       if (a.seatNo !== b.seatNo) return (a.seatNo ?? Infinity) - (b.seatNo ?? Infinity)
       return a.sortName.localeCompare(b.sortName)
@@ -103,8 +114,9 @@ function seatLabel(candidates: ExamDeskCandidate[]): string | null {
 
 function toRow(booking: ExamDeskBooking, candidates: ExamDeskCandidate[], statusById: Map<string, ExamPaperStatus> | null): ExamDeskRow {
   const candidate = candidates.length === 1 ? candidates[0] : null
-  // Older bookings carry no school of their own, so the linked application is the fallback.
-  const school = booking.school ?? booking.application?.school ?? null
+  // A candidate's own application decides their school (a group can apply to different
+  // schools); otherwise the booking's school, and for older bookings its linked application.
+  const school = candidate?.school ?? booking.school ?? booking.application?.school ?? null
   const assessment = assessmentLabel(booking.assessment_snapshot)
   const papers = snapshotPapers(booking.assessment_snapshot)
   const searchable = [
@@ -123,7 +135,7 @@ function toRow(booking: ExamDeskBooking, candidates: ExamDeskCandidate[], status
     candidates,
     schoolId: school?.id ?? null,
     schoolName: school?.name ?? null,
-    entryYear: booking.application?.entry_year ?? null,
+    entryYear: candidate?.entryYear ?? booking.application?.entry_year ?? null,
     assessment,
     papers,
     yearLevels: paperYearLevels(papers),

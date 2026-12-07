@@ -55,6 +55,8 @@ interface StudentRow {
   first_name: string | null
   surname: string | null
   student_code: string | null
+  /** The consultant in charge, as set on the student's record. */
+  assigned_profile: { first_name: string | null; surname: string | null } | null
 }
 
 interface IntroRow {
@@ -94,7 +96,7 @@ export async function getBriefIntroExportData(
   const supabase = createClient(cookieStore)
 
   const [studentRes, introRes] = await Promise.all([
-    supabase.from('students').select('id, first_name, surname, student_code').in('id', ids),
+    supabase.from('students').select('id, first_name, surname, student_code, assigned_profile:profiles!students_assigned_to_fkey(first_name, surname)').in('id', ids),
     supabase
       .from('student_brief_intro')
       .select(
@@ -154,7 +156,8 @@ export async function getBriefIntroExportData(
       isApproved: intro.is_approved === true,
       approvedBy: profileName(intro.approved_profile),
       approvedOn: intro.approved_at,
-      consultant: profileName(intro.assigned_profile),
+      // The consultant is the one on the student's record; the brief intro's own field is never filled in.
+      consultant: profileName(student.assigned_profile) ?? profileName(intro.assigned_profile),
       sentCount: intro.sent_history?.length ?? 0,
       lastSentOn: latestSentAt(intro.sent_history),
       updatedOn: intro.updated_at,

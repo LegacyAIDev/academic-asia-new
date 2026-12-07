@@ -71,7 +71,7 @@ function DepositRow({
       {deposit.remarks && (
         <span className="text-xs text-muted-foreground truncate max-w-[120px]" title={deposit.remarks}>{deposit.remarks}</span>
       )}
-      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0" onClick={handleDelete} disabled={isPending}>
+      <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0" onClick={handleDelete} disabled={isPending}>
         {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
       </Button>
     </div>
@@ -112,7 +112,7 @@ export function ApplicationDepositSection({
             </span>
           </div>
           {!isCreate && !showForm && (
-            <Button variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={() => setShowForm(true)}>
+            <Button type="button" variant="outline" size="sm" className="h-7 text-xs gap-1" onClick={() => setShowForm(true)}>
               <Plus className="h-3 w-3" /> Add Deposit
             </Button>
           )}
@@ -126,7 +126,7 @@ export function ApplicationDepositSection({
                 <Label className="text-xs text-muted-foreground">Deposit Date</Label>
                 <Popover open={dateOpen} onOpenChange={setDateOpen}>
                   <PopoverTrigger asChild>
-                    <Button variant="outline" className={`w-full justify-start font-normal ${inputStyles}`}>
+                    <Button type="button" variant="outline" className={`w-full justify-start font-normal ${inputStyles}`}>
                       <CalendarDays className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                       {formatDateDisplay(depositDate) ?? <span className="text-muted-foreground">Select</span>}
                     </Button>

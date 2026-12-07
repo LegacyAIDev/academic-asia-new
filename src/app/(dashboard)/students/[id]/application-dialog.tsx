@@ -357,7 +357,7 @@ export function ApplicationDialog({
                 <input type="hidden" name="school_id" value={selectedSchoolId} />
                 <Popover open={schoolSearchOpen} onOpenChange={setSchoolSearchOpen}>
                   <PopoverTrigger asChild>
-                    <Button variant="outline" role="combobox" aria-expanded={schoolSearchOpen} aria-label="School"
+                    <Button type="button" variant="outline" role="combobox" aria-expanded={schoolSearchOpen} aria-label="School"
                       className={`${selectTriggerStyles} w-full justify-between font-normal`}>
                       {selectedSchoolId
                         ? schools.find(s => s.id === selectedSchoolId)?.name ?? "Search for the school"
@@ -444,7 +444,7 @@ export function ApplicationDialog({
                 <FormField label="Registered with the school">
                   <Popover open={regDateOpen} onOpenChange={setRegDateOpen}>
                     <PopoverTrigger asChild>
-                      <Button variant="outline" className={`w-full justify-start font-normal ${inputStyles}`} aria-label="Registration date">
+                      <Button type="button" variant="outline" className={`w-full justify-start font-normal ${inputStyles}`} aria-label="Registration date">
                         <CalendarDays className="h-4 w-4 mr-2 text-muted-foreground" />
                         {formatDateDisplay(regDate) ?? <span className="text-muted-foreground">Not registered yet</span>}
                       </Button>
@@ -572,7 +572,7 @@ export function ApplicationDialog({
                     <FormField label="Visit date">
                       <Popover open={visitDateOpen} onOpenChange={setVisitDateOpen}>
                         <PopoverTrigger asChild>
-                          <Button variant="outline" className={`w-full justify-start font-normal ${inputStyles}`} aria-label="Visit date">
+                          <Button type="button" variant="outline" className={`w-full justify-start font-normal ${inputStyles}`} aria-label="Visit date">
                             <CalendarDays className="h-4 w-4 mr-2 text-muted-foreground" />
                             {formatDateDisplay(visitDate) ?? <span className="text-muted-foreground">Pick a date</span>}
                           </Button>

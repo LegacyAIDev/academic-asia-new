@@ -38,9 +38,10 @@ const nextConfig: NextConfig = {
    * Add a line here whenever a new PDF route is added.
    */
   outputFileTracingIncludes: {
-    "/api/schools/export/pdf": ["./node_modules/@sparticuz/chromium/bin/**"],
-    "/api/students/brief-intro/export/pdf": ["./node_modules/@sparticuz/chromium/bin/**"],
-    "/api/exams/cover-slip/pdf": ["./node_modules/@sparticuz/chromium/bin/**"],
+    // ...and the Chinese font loaded before each render (src/lib/pdf/fonts).
+    "/api/schools/export/pdf": ["./node_modules/@sparticuz/chromium/bin/**", "./src/lib/pdf/fonts/**"],
+    "/api/students/brief-intro/export/pdf": ["./node_modules/@sparticuz/chromium/bin/**", "./src/lib/pdf/fonts/**"],
+    "/api/exams/cover-slip/pdf": ["./node_modules/@sparticuz/chromium/bin/**", "./src/lib/pdf/fonts/**"],
   },
 };
 

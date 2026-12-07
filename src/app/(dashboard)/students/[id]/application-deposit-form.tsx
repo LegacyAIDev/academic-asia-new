@@ -1,6 +1,8 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useRef, useState, useTransition } from "react"
+import { toast } from "sonner"
+import { readFields, saveOnEnter } from "@/lib/forms/read-fields"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -34,15 +36,19 @@ export function NewDepositForm({ applicationId, studentId, onDone }: Props) {
   const [dateOpen, setDateOpen] = useState(false)
   const [commission, setCommission] = useState(true)
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const fd = new FormData(e.currentTarget)
+  const fieldsRef = useRef<HTMLDivElement>(null)
+
+  // Not a <form>: this sits inside the application form, and a nested form
+  // submitted (and closed) the application instead of saving this.
+  const handleSubmit = () => {
+    if (isPending) return
+    const fd = readFields(fieldsRef.current)
 
     startTransition(async () => {
       const amount = fd.get("amount") as string
       const discount = fd.get("discount") as string
 
-      await createApplicationDeposit({
+      const result = await createApplicationDeposit({
         application_id: applicationId,
         deposit_date: formatDateValue(depositDate),
         amount: amount ? parseFloat(amount) : null,
@@ -50,18 +56,22 @@ export function NewDepositForm({ applicationId, studentId, onDone }: Props) {
         has_commission: commission,
         remarks: (fd.get("remarks") as string) || null,
       }, studentId)
+      if (!result.success) {
+        toast.error(result.error ?? "Could not save the deposit")
+        return
+      }
       onDone()
     })
   }
 
   return (
-    <form onSubmit={handleSubmit} className="rounded-lg border border-dashed border-primary/30 bg-primary/5 p-3 space-y-3">
+    <div ref={fieldsRef} onKeyDown={event => saveOnEnter(event, handleSubmit)} className="rounded-lg border border-dashed border-primary/30 bg-primary/5 p-3 space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
           <Label className="text-xs text-muted-foreground">Deposit Date</Label>
           <Popover open={dateOpen} onOpenChange={setDateOpen}>
             <PopoverTrigger asChild>
-              <Button variant="outline" className={`w-full justify-start font-normal ${inputStyles}`}>
+              <Button type="button" variant="outline" className={`w-full justify-start font-normal ${inputStyles}`}>
                 <CalendarDays className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
                 {formatDateDisplay(depositDate) ?? <span className="text-muted-foreground">Select</span>}
               </Button>
@@ -98,12 +108,12 @@ export function NewDepositForm({ applicationId, studentId, onDone }: Props) {
         </label>
         <div className="flex gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={onDone} className="text-xs h-8">Cancel</Button>
-          <Button type="submit" size="sm" disabled={isPending} className="text-xs h-8 gap-1">
+          <Button type="button" onClick={handleSubmit} size="sm" disabled={isPending} className="text-xs h-8 gap-1">
             {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
             Add
           </Button>
         </div>
       </div>
-    </form>
+    </div>
   )
 }

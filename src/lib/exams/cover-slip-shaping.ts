@@ -76,6 +76,8 @@ export function buildCoverSlips(booking: BookingDetail): CoverSlip[] {
 
   return examCandidates(booking).map(candidate => ({
     ...shared,
+    // Candidates in one group can apply to different schools.
+    school: candidate.school?.name ?? shared.school,
     studentName: candidate.name,
     studentCode: candidate.code,
     seat: candidate.seatNo ? String(candidate.seatNo) : null,

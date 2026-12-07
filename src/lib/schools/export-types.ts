@@ -138,6 +138,8 @@ export interface RawFee {
   fee_type_id: number | null
   amount: number | null
   year_level_from: string | null
+  /** The year levels the fee form saves, comma-separated ("Year 9", "Year 10,Year 11", "All"). */
+  year_levels?: string | null
   year_level_to: string | null
   remarks: string | null
 }

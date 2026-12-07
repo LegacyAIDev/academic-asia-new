@@ -29,6 +29,9 @@ export function ExportControls({
 }) {
   const [downloading, setDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState<string | null>(null)
+  // The name as typed. The URL catches up on blur, but Download can be clicked
+  // before that lands, so the PDF takes the typed value (UAT, Dec).
+  const [preparedFor, setPreparedFor] = useState(studentName ?? '')
   const router = useRouterWithProgress()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -45,7 +48,7 @@ export function ExportControls({
       const response = await fetch('/api/schools/export/pdf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: schoolIds, layout, student: studentName }),
+        body: JSON.stringify({ ids: schoolIds, layout, student: preparedFor.trim() || null }),
       })
 
       if (!response.ok) {
@@ -119,7 +122,8 @@ export function ExportControls({
       <label className="flex items-center gap-2 text-sm">
         <span className="text-muted-foreground">Prepared for</span>
         <Input
-          defaultValue={studentName ?? ''}
+          value={preparedFor}
+          onChange={event => setPreparedFor(event.target.value)}
           placeholder="Student's name (optional)"
           className="h-8 w-56"
           onBlur={event => setStudent(event.target.value)}

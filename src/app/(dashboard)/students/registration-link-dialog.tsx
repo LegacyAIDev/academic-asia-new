@@ -11,7 +11,7 @@ import { LINK_DAYS } from "@/lib/registration/registration-days"
 
 /**
  * "Registration link": makes a one-use link for one family to fill in the
- * registration form online. Submitting it adds the student with status New.
+ * registration form online. Submitting it adds the student as an Enquiry.
  */
 export function RegistrationLinkDialog() {
   const [open, setOpen] = useState(false)
@@ -50,7 +50,7 @@ export function RegistrationLinkDialog() {
         <DialogHeader>
           <DialogTitle>Registration link for a family</DialogTitle>
           <DialogDescription>
-            Send it to one family. They fill in the student&apos;s and parents&apos; details, and the student appears here with status New for you to check.
+            Send it to one family. They fill in the student&apos;s and parents&apos; details, and the student appears here as an Enquiry for you to check.
             The link works once and expires after {LINK_DAYS} days.
           </DialogDescription>
         </DialogHeader>

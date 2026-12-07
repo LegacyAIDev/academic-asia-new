@@ -151,7 +151,14 @@ export function ResultsGrid({
         <tbody>
           {rows.map((row) => (
             <tr key={row.cls} className={row.cls}>
-              <td className="yr-lab">{row.gcseYear ?? row.aLevelYear ?? ''}</td>
+              <td className="yr-lab">
+                {/* A-levels publish a year ahead of GCSEs: when the two differ, both years show,
+                    so a 2026 A-level result is never read as 2025 (UAT, Dec). */}
+                {row.gcseYear ?? row.aLevelYear ?? ''}
+                {row.gcseYear !== null && row.aLevelYear !== null && row.aLevelYear !== row.gcseYear && (
+                  <span className="yr-alt">A-Lvl {row.aLevelYear}</span>
+                )}
+              </td>
               {shape.gcse.bands.map((b) => (
                 <FigureCell key={b.key} figure={results.gcse[b.key][row.which]} />
               ))}

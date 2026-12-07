@@ -129,6 +129,7 @@ table.roster>tbody>tr:last-child .school{border-bottom:.2mm solid var(--ink)}
 .yr-lab{font-size:7pt;font-weight:700;color:var(--ink-3);text-align:left;
   padding:.85mm 1.2mm .85mm 0;letter-spacing:.04em}
 tr.now .yr-lab{color:var(--ink)}
+.yr-lab .yr-alt{display:block;font-size:5.5pt;font-weight:600;white-space:nowrap}
 .val{padding:.85mm .6mm}
 .val .n{font-size:8.4pt;color:var(--ink-2)}
 /* Current year carries the weight. This hierarchy replaces the legacy's

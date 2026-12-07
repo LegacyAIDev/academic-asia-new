@@ -21,7 +21,7 @@ describe('toExamDeskRows', () => {
       attendance: null,
     })
     expect(rowOf().candidates).toEqual([
-      { studentId: 'student-lucas', name: 'Lucas Ng', sortName: 'ng lucas', code: 'S001', seatNo: 1, attendance: null, examId: null },
+      { studentId: 'student-lucas', name: 'Lucas Ng', sortName: 'ng lucas', code: 'S001', seatNo: 1, attendance: null, examId: null, school: null, entryYear: null },
     ])
     expect(rowOf()).toMatchObject({ rowKey: 'booking-1:student-lucas', studentId: 'student-lucas' })
   })
@@ -82,7 +82,7 @@ describe('examCandidates', () => {
 
   it('falls back to the booking student when no candidate was recorded', () => {
     expect(examCandidates(makeDeskBooking({ attendees: [] }))).toEqual([
-      { studentId: 'student-lucas', name: 'Lucas Ng', sortName: 'ng lucas', code: 'S001', seatNo: null, attendance: null, examId: null },
+      { studentId: 'student-lucas', name: 'Lucas Ng', sortName: 'ng lucas', code: 'S001', seatNo: null, attendance: null, examId: null, school: null, entryYear: null },
     ])
   })
 
@@ -103,6 +103,17 @@ describe('group examinations, one row per candidate (DEV24-005)', () => {
     expect(rows.map(r => [r.rowKey, r.studentId, r.seatLabel, r.examId, r.attendance])).toEqual([
       ['group-1:student-emma', 'student-emma', 'Seat 1', 'exam-emma', null],
       ['group-1:student-lucas', 'student-lucas', 'Seat 2', 'exam-lucas', 'show_up'],
+    ])
+  })
+
+  it('shows each candidate under the school of their own application (UAT, Dec)', () => {
+    const booking = { ...group([
+      { ...candidate(lucas, 1), application: { entry_year: 2027, school: { id: 'school-a', name: 'Brighton College' } } },
+      { ...candidate(emma, 2), application: { entry_year: 2028, school: { id: 'school-b', name: 'Eton College' } } },
+    ]), school: { id: 'school-a', name: 'Brighton College' } }
+    expect(toExamDeskRows([booking]).map(r => [r.studentId, r.schoolName, r.entryYear])).toEqual([
+      ['student-lucas', 'Brighton College', 2027],
+      ['student-emma', 'Eton College', 2028],
     ])
   })
 

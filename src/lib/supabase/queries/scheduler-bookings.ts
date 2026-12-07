@@ -34,6 +34,8 @@ export type BookingAttendee = {
   role: string
   seat_no: number | null
   application_id: string | null
+  /** The application the candidate sits for, and its school (cover slips name each candidate's own school). */
+  application?: { entry_year: number | null; school: { id: string; name: string | null } | null } | null
   profile: PersonName
   student: (PersonName & { student_code: string | null }) | null
   /** The candidate's exam record, shown in All exams. */
@@ -121,6 +123,7 @@ export async function getBooking(id: string): Promise<BookingDetail | null> {
        school:schools(id, name),
        attendees:scheduler_booking_attendees(id, profile_id, student_id, role, seat_no, application_id, attendance,
          profile:profiles(id, first_name, surname), student:students(id, first_name, surname, student_code),
+         application:student_applications(entry_year, school:schools(id, name)),
          exam:student_individual_exams!scheduler_booking_attendees_exam_id_fkey(id, status:exam_booking_statuses(label)))`,
     )
     .eq('id', id)

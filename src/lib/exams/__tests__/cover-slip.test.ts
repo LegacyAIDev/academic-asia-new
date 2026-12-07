@@ -47,6 +47,16 @@ describe('buildCoverSlips', () => {
     }])
   })
 
+  it('names each candidate\'s own school when a group applies to different schools', () => {
+    const slips = buildCoverSlips(makeBookingDetail({
+      attendees: [
+        { ...candidate(amy, 1), application: { entry_year: 2027, school: { id: 'school-a', name: 'Brighton College' } } },
+        { ...candidate(ben, 2), application: { entry_year: 2027, school: { id: 'school-b', name: 'Eton College' } } },
+      ],
+    }))
+    expect(slips.map(s => [s.studentName, s.school])).toEqual([['Amy Chan', 'Brighton College'], ['Ben Au', 'Eton College']])
+  })
+
   it('makes one slip per candidate of a group examination, in seat order', () => {
     const booking = makeBookingDetail({
       booking_type: 'group_examination', student_id: null, student: null,

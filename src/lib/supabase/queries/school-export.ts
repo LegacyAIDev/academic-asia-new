@@ -137,7 +137,7 @@ export async function getSchoolExportData(
       .in('exam_type_id', [...examTypeIdByCode.values()]),
     supabase
       .from('school_fees')
-      .select('school_id, financial_year, fee_type_id, amount, year_level_from, year_level_to, remarks')
+      .select('school_id, financial_year, fee_type_id, amount, year_level_from, year_level_to, year_levels, remarks')
       .in('school_id', ids)
       .eq('fee_type_id', courseFeeTypeId),
     supabase

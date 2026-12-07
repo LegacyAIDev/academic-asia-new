@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { studentSearchFilter, studentSearchWords } from '@/lib/students/student-search'
 import { cookies } from 'next/headers'
 import { inBatches } from './scheduler-calendar-helpers'
 
@@ -45,20 +46,21 @@ export async function listActiveStaff(): Promise<SchedulerStaffOption[]> {
   return (data ?? []) as unknown as SchedulerStaffOption[]
 }
 
-/** Quick student lookup for the booking form's attendee/candidate picker. */
+/**
+ * Quick student lookup for the booking form's attendee/candidate picker. Every
+ * word has to match a name, the Chinese name or the code, so the full name as
+ * shown ("Tai Man CHAN") finds the student, as on the students list.
+ */
 export async function searchStudents(q: string, limit = 20): Promise<SchedulerStudentOption[]> {
-  const term = q.trim().replace(/[%,()"\\]/g, '')
-  if (!term) return []
+  const words = studentSearchWords(q)
+  if (words.length === 0) return []
 
   const cookieStore = await cookies()
   const supabase = createClient(cookieStore)
 
-  const { data, error } = await supabase
-    .from('students')
-    .select('id, first_name, surname, student_code')
-    .or(`surname.ilike.%${term}%,first_name.ilike.%${term}%,student_code.ilike.%${term}%`)
-    .order('surname', { ascending: true })
-    .limit(limit)
+  let query = supabase.from('students').select('id, first_name, surname, student_code')
+  for (const word of words) query = query.or(studentSearchFilter(word))
+  const { data, error } = await query.order('surname', { ascending: true }).limit(limit)
 
   if (error) {
     console.error('Error searching students for scheduler:', error)
